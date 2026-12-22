@@ -1,0 +1,134 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>싱카 번역 수정기</title>
+<meta name="claude:search" content="싱카2005(카트라이더 2005) 게임 ZIP을 브라우저에서 열어 번역 문구와 이미지를 고치고 패치 ZIP으로 저장하는 도구. .rho/BML 번역 편집기.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#f2f4f8;--panel:#fff;--ink:#14202c;--mute:#5a6979;--line:#d5dce6;--accent:#1261d6;--mark:#fff1b0;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f151c;--panel:#18222d;--ink:#e7edf4;--mute:#96a5b6;--line:#2d3a49;--accent:#6ea8ff;--mark:#4d4010;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f151c;--panel:#18222d;--ink:#e7edf4;--mute:#96a5b6;--line:#2d3a49;--accent:#6ea8ff;--mark:#4d4010;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'Gothic A1',system-ui,sans-serif}
+.flag{height:12px;background:repeating-conic-gradient(var(--ink) 0 25%,var(--panel) 0 50%) 0 0/12px 12px}
+main{max-width:1100px;margin:auto;padding:16px}h1{font-size:28px;font-weight:800;margin:0;flex:1}
+input,select,textarea,button,.btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+button,.btn{cursor:pointer;font-weight:600}.go{background:var(--accent);border-color:var(--accent);color:var(--panel)}:focus-visible{outline:3px solid var(--accent)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}[hidden]{display:none!important}
+#drop{display:block;border:2px dashed var(--accent);border-radius:10px;background:var(--panel);padding:48px 16px;text-align:center;margin-top:20px;cursor:pointer}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;background:var(--panel);border-bottom:1px solid var(--line);padding:10px}.row.on{background:var(--mark)}
+.row small{grid-column:1/-1;color:var(--mute);overflow-wrap:anywhere}.row div{white-space:pre-wrap;overflow-wrap:anywhere}textarea{width:100%;resize:vertical}
+#imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;overflow-wrap:anywhere}.card.on{background:var(--mark)}.card img{display:block;margin:0 auto 6px;max-width:100%;max-height:110px;min-height:24px;object-fit:contain;background:repeating-conic-gradient(#8b95a1 0 25%,#67717e 0 50%) 0 0/16px 16px}
+@media(max-width:600px){.row{grid-template-columns:1fr}}
+</style></head><body><div class="flag"></div><main>
+<claude-header><h1>싱카 번역 수정기</h1></claude-header>
+<label id="drop"><b>게임 ZIP(싱카2005.zip)을 여기에 놓거나 눌러서 선택</b><br>파일은 서버로 보내지 않고 이 브라우저 안에서만 처리합니다.<input id="zipIn" type="file" accept=".zip" hidden></label>
+<p id="status" role="status"></p>
+<section id="app" hidden>
+<div class="bar"><button id="tabT">글자</button><button id="tabI">이미지 속 글자</button><span style="flex:1"></span><button class="go" id="save">패치 ZIP 저장</button><button id="full">게임 전체 ZIP 저장</button></div>
+<div class="bar"><input id="q" type="search" placeholder="검색" aria-label="검색"><select id="rho" aria-label="파일"></select><label><input id="only" type="checkbox"> 수정한 것만</label><label class="t"><input id="all" type="checkbox"> 한글 없는 값도</label><label class="t"><input id="refs" type="checkbox"> 리소스 이름도(바꾸면 깨질 수 있음)</label></div>
+<div class="bar t"><input id="from" placeholder="찾을 말" aria-label="찾을 말"><input id="to" placeholder="바꿀 말" aria-label="바꿀 말"><button id="rep">보이는 목록에서 모두 바꾸기</button><button id="exp">CSV 내보내기</button><label class="btn">CSV 가져오기<input id="imp" type="file" accept=".csv" hidden></label></div>
+<div id="list" class="t"></div><div id="imgs" hidden></div>
+<div class="bar"><button id="prev">이전</button><span id="pg"></span><button id="next">다음</button></div>
+</section></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const VEC_B64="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";
+const VEC=new Uint32Array(Uint8Array.from(atob(VEC_B64),c=>c.charCodeAt(0)).buffer);
+function adler(d,a=0){let b=0;for(let i=0;i<d.length;){const e=Math.min(i+3000,d.length);for(;i<e;i++){a+=d[i];b+=a}a%=65521;b%=65521}return((b<<16)|a)>>>0}
+const u16=s=>{const o=new Uint8Array(s.length*2);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);o[i*2]=c;o[i*2+1]=c>>8}return o};
+const dec16=new TextDecoder('utf-16le',{ignoreBOM:true});
+const view=d=>new DataView(d.buffer,d.byteOffset,d.byteLength);
+function xor(key,src){const k=new Uint8Array(64),v=view(k);let c=(key^0x8473fbc1)>>>0;for(let i=0;i<16;i++){v.setUint32(i*4,c,true);c=(c-0x7b8c043f)>>>0}const o=new Uint8Array(src);for(let i=0;i<o.length;i++)o[i]^=k[i&63];return o}
+function hcipher(src,key,enc){const d=new Uint8Array(src),v=view(d);let a=0;for(let i=0;i<d.length/4;i++){const x=v.getUint32(i*4,true),k=(key+i)>>>0;const o=(x^VEC[k&255]^VEC[256+(k>>>8&255)]^VEC[512+(k>>>16&255)]^VEC[768+(k>>>24)]^a)>>>0;v.setUint32(i*4,o,true);a=(a+(enc?x:o))>>>0}return d}
+function reader(d){let p=0;const v=view(d);return{get p(){return p},end:()=>p===d.length,i32(){const x=v.getInt32(p,true);p+=4;return x},u32(){return this.i32()>>>0},z(){let s=p;while(v.getUint16(p,true))p+=2;const r=dec16.decode(d.subarray(s,p));p+=2;return r},str(){const n=this.i32();if(n<0||p+n*2>d.length)throw Error('bad string');const r=dec16.decode(d.subarray(p,p+=n*2));return r}}}
+function readBml(d){const r=reader(d);const tag=()=>{const t={name:r.str(),text:r.str(),attrs:[],children:[]};for(let n=r.i32();n>0;n--)t.attrs.push([r.str(),r.str()]);for(let n=r.i32();n>0;n--)t.children.push(tag());return t};const root=tag();if(!r.end())throw Error('trailing data');return root}
+function writeBml(root){const parts=[];const num=n=>{const b=new Uint8Array(4);view(b).setInt32(0,n,true);parts.push(b)};const str=s=>{num(s.length);parts.push(u16(s))};const tag=t=>{str(t.name);str(t.text);num(t.attrs.length);t.attrs.forEach(([k,v])=>{str(k);str(v)});num(t.children.length);t.children.forEach(tag)};tag(root);return concat(parts)}
+function concat(a){const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o}
+function openRho(buf,stem){const key=(adler(u16(stem))-0xa6ee7565)>>>0;const info=hcipher(buf.subarray(0x80,0x100),key),iv=view(info);
+ if(iv.getUint32(0,true)!==adler(info.subarray(4)))throw Error('header checksum');
+ const count=iv.getInt32(8,true),bkey=(iv.getUint32(12,true)^key)>>>0,blocks=new Map();
+ for(let i=0;i<count;i++){const pos=0x100+i*32,b=hcipher(buf.subarray(pos,pos+32),(bkey+i)>>>0),v=view(b);blocks.set(v.getUint32(0,true),{pos,key:(bkey+i)>>>0,plain:b,offset:v.getUint32(4,true)*256,size:v.getUint32(8,true),usize:v.getUint32(12,true),prop:v.getUint32(16,true),sum:v.getUint32(20,true)})}
+ const rho={buf,key,info,blocks,files:[],folders:new Map()};
+ const get=(i,k)=>{const b=blocks.get(i);let o=buf.subarray(b.offset,b.offset+b.size);if(b.prop&2)o=pako.inflate(o);if(b.prop&4)o=xor(k,o);if(b.prop===4){const t=blocks.get(i+1);if(t)o=concat([o,buf.subarray(b.offset+b.size,b.offset+b.size+t.size)])}return o};
+ rho.get=get;const q=[[0xffffffff,'']],fkey=(key+0x2593a9f1)>>>0;
+ while(q.length){const[idx,pre]=q.pop(),data=get(idx,fkey),r=reader(data);rho.folders.set(idx,{data,key:fkey});
+  for(let n=r.i32();n>0;n--){const name=r.z();q.push([r.u32(),pre+name+'/'])}
+  for(let n=r.i32();n>0;n--){const name=r.z(),ext=r.u32(),prop=r.i32(),index=r.u32(),sizeAt=r.p,size=r.i32();let e='';for(let x=ext;x;x>>>=8)e+=String.fromCharCode(x&255);
+   rho.files.push({path:pre+name+(e?'.'+e:''),ext:e.toLowerCase(),index,folder:idx,sizeAt,size,prop,key:(adler(u16(name))+ext+key-0x756de654)>>>0})}}
+ return rho}
+function krDecode(d){const v=view(d);const len=v.getInt32(0,true),b=d.subarray(4,4+len),bv=view(b);if(b[0]!==0x53)throw Error('not KRData');const f=b[1],sum=bv.getUint32(2,true);let p=6,k=null,ul=null;if(f&2){k=bv.getUint32(p,true);p+=4}if(f&1){ul=bv.getInt32(p,true);p+=4}let o=b.subarray(p);if(k!==null)o=xor(k,o);if(ul!==null)o=pako.inflate(o);if(adler(o)!==sum)throw Error("KRData checksum");return{data:o,flags:f,key:k}}
+function rebuild(rho,changes){const{blocks,buf}=rho,raw=new Map,meta=new Map,folders=new Map;
+ for(const[i,b]of blocks){raw.set(i,buf.subarray(b.offset,b.offset+b.size));meta.set(i,[b.usize,b.sum])}
+ const put=(i,plain,k)=>{const b=blocks.get(i);let e=b.prop&4?xor(k,plain):plain;const us=e.length;if(b.prop&2)e=pako.deflate(e);raw.set(i,e);meta.set(i,[us,b.prop===5||b.prop===7?adler(plain):0])};
+ for(const[x,p]of changes){const b=blocks.get(x.index);if(b.prop===4){const tail=x.size>b.size;put(x.index,p.subarray(0,tail?b.size:p.length),x.key);if(tail)put(x.index+1,p.subarray(b.size),x.key)}else put(x.index,p,x.key);
+  let f=folders.get(x.folder);if(!f)folders.set(x.folder,f=rho.folders.get(x.folder).data.slice());view(f).setInt32(x.sizeAt,p.length,true)}
+ for(const[i,f]of folders)put(i,f,rho.folders.get(i).key);
+ const order=[...blocks].sort((a,b)=>a[1].offset-b[1].offset),start=order[0][1].offset,off=new Map,al=n=>Math.ceil(n/256)*256;let end=start;
+ for(const[i]of order){const at=al(end);off.set(i,at);end=at+raw.get(i).length}
+ const out=new Uint8Array(buf.length%256?end:al(end));out.set(buf.subarray(0,start));
+ for(const[i,b]of blocks){const r=raw.get(i),t=b.plain.slice(),v=view(t),[us,sum]=meta.get(i);v.setUint32(4,off.get(i)/256,true);v.setUint32(8,r.length,true);v.setUint32(12,us,true);v.setUint32(20,sum,true);out.set(hcipher(t,b.key,true),b.pos);out.set(r,off.get(i))}
+ const info=rho.info.slice(),iv=view(info),hash=adler(concat([...blocks.keys()].map(i=>raw.get(i))));iv.setUint32(24,hash,true);iv.setUint32(0,adler(info.subarray(4)),true);out.set(hcipher(info,rho.key,true),0x80);
+ return{data:out,hash}}
+function patchPack(bytes,updates){const k=krDecode(bytes),root=readBml(k.data);(function walk(t){if(t.name==='RhoFolder'){const u=updates.get((t.attrs.find(a=>a[0]==='fileName')||[])[1]);if(u)for(const a of t.attrs){if(a[0]==='dataHash')a[1]=String(u.hash);if(a[0]==='mediaSize')a[1]=String(u.data.length)}}t.children.forEach(walk)})(root);
+ const clear=writeBml(root);let body=k.flags&1?pako.deflate(clear):clear;if(k.flags&2)body=xor(k.key,body);
+ const extra=(k.flags&2?4:0)+(k.flags&1?4:0),out=new Uint8Array(10+extra+body.length),v=view(out);v.setInt32(0,out.length-4,true);out[4]=0x53;out[5]=k.flags;v.setUint32(6,adler(clear),true);let p=10;if(k.flags&2){v.setUint32(p,k.key,true);p+=4}if(k.flags&1){v.setInt32(p,clear.length,true);p+=4}out.set(body,p);return out}
+function strings(root){const out=[];(function walk(t,path){if(t.text)out.push({node:t,i:-1,where:path,value:t.text});t.attrs.forEach(([k,v],i)=>out.push({node:t,i,where:path+' · '+k,attr:k,value:v}));t.children.forEach((c,n)=>walk(c,path+'/'+c.name+'['+n+']'))})(root,root.name);return out}
+const isRef=(s,names)=>/@[a-z]{2}$/i.test(s.value)||/image|font|sound|file|texture/i.test(s.attr||'')||names.has(s.value.toLowerCase());
+
+const $=id=>document.getElementById(id),el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+let zipFile,prefix,pack,rhos,texts,images,page=0,tab='T',shown=[];const edits=new Map,imgEdits=new Map,STORE='singka-edits';
+const say=s=>$('status').textContent=s,plain=it=>{const r=rhos.get(it.rho);return r.get(it.x.index,it.x.key).subarray(0,it.x.size)};
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
+async function load(file){try{say('ZIP 여는 중…');const z=await JSZip.loadAsync(file),pk=Object.keys(z.files).find(n=>/(^|\/)aaa\.pk$/i.test(n));if(!pk)throw Error('Data/aaa.pk가 없는 ZIP입니다. 게임 폴더를 압축한 ZIP을 올려 주세요.');
+ zipFile=file;prefix=pk.slice(0,-6);pack=await z.files[pk].async('uint8array');rhos=new Map;texts=[];images=[];const bad=[];
+ const list=Object.keys(z.files).filter(n=>n.startsWith(prefix)&&n.endsWith('.rho'));
+ for(const[i,n]of list.entries()){const name=n.slice(prefix.length);say(`푸는 중 ${i+1}/${list.length} ${name}`);try{rhos.set(name,openRho(await z.files[n].async('uint8array'),name.slice(0,-4)))}catch(e){bad.push(name)}}
+ const names=new Set([...rhos.values()].flatMap(r=>r.files.map(x=>x.path.split('/').pop().replace(/\.\w+$/,'').split('@')[0].toLowerCase())));
+ for(const[rho,r]of rhos)for(const x of r.files){const it={rho,x,id:rho+'/'+x.path};
+  if(x.ext==='bml'){try{strings(readBml(r.get(x.index,x.key))).forEach((s,n)=>{if(/\p{L}/u.test(s.value))texts.push({...it,n,id:it.id+'#'+n,where:s.where,value:s.value,ko:/[ㄱ-ㅣ가-힣]/.test(s.value),ref:isRef(s,names)})})}catch(e){bad.push(it.id)}}
+  else if(/^(png|jpg|dds|tga)$/.test(x.ext))images.push(it)}
+ edits.clear();imgEdits.clear();try{const saved=new Map(JSON.parse(localStorage.getItem(STORE)||'[]'));for(const t of texts){const e=saved.get(t.id);if(e&&e[0]===t.value)edits.set(t.id,e[1])}}catch(e){}
+ $('rho').replaceChildren(el('option',{value:'',textContent:'모든 파일'}),...[...rhos.keys()].map(k=>el('option',{value:k,textContent:k})));
+ $('drop').hidden=true;$('app').hidden=false;page=0;render();
+ say(`번역 문구 ${texts.filter(t=>t.ko&&!t.ref).length}개, 이미지 ${images.length}개를 찾았습니다.`+(bad.length?` 읽지 못한 파일: ${bad.join(', ')}`:''));
+}catch(e){say('열기 실패: '+e.message)}}
+function setEdit(t,v){v===t.value?edits.delete(t.id):edits.set(t.id,v);try{localStorage.setItem(STORE,JSON.stringify(texts.filter(x=>edits.has(x.id)).map(x=>[x.id,[x.value,edits.get(x.id)]])))}catch(e){}}
+let pages=1;const count=()=>$('pg').textContent=`${page+1} / ${pages} (${shown.length}개, 수정 ${edits.size+imgEdits.size}개)`;
+function render(){const q=$('q').value.toLowerCase(),f=$('rho').value,only=$('only').checked,isT=tab==='T',map=isT?edits:imgEdits;
+ shown=(isT?texts:images).filter(t=>(!f||t.rho===f)&&(!only||map.has(t.id))&&(!isT||map.has(t.id)||(($('all').checked||t.ko)&&($('refs').checked||!t.ref)))&&(!q||(t.id+' '+(t.value||'')+' '+(edits.get(t.id)||'')).toLowerCase().includes(q)));
+ const size=isT?100:48,max=Math.max(1,Math.ceil(shown.length/size));page=Math.min(Math.max(page,0),max-1);pages=max;count();
+ document.querySelectorAll('.t').forEach(e=>e.hidden=!isT);$('imgs').hidden=isT;$('tabT').className=isT?'go':'';$('tabI').className=isT?'':'go';
+ const items=shown.slice(page*size,(page+1)*size);$('list').replaceChildren();$('imgs').replaceChildren();
+ if(!items.length)(isT?$('list'):$('imgs')).append(el('p',{textContent:'조건에 맞는 항목이 없습니다. 검색어나 필터를 바꿔 보세요.'}));
+ for(const t of items)isT?row(t):card(t)}
+function row(t){const a=el('textarea',{value:edits.get(t.id)??t.value,rows:Math.min(5,t.value.split('\n').length+(t.value.length>40))});a.setAttribute('aria-label','번역');
+ const d=el('div',{className:'row'+(edits.has(t.id)?' on':'')},el('small',{textContent:`${t.rho} / ${t.x.path} / ${t.where}`}),el('div',{textContent:t.value}),a);
+ a.oninput=()=>{setEdit(t,a.value);count();d.classList.toggle('on',edits.has(t.id))};$('list').append(d)}
+function card(t){const d=el('div',{className:'card'+(imgEdits.has(t.id)?' on':'')}),data=imgEdits.get(t.id)||plain(t),web=/png|jpg/.test(t.x.ext);
+ if(web)d.append(el('img',{alt:t.x.path,src:`data:image/${t.x.ext==='png'?'png':'jpeg'};base64,${b64(data)}`}));
+ const pick=el('input',{type:'file',accept:'.'+t.x.ext,hidden:true});
+ pick.onchange=async()=>{const file=pick.files[0];if(!file)return;const b=new Uint8Array(await file.arrayBuffer());
+  if(!file.name.toLowerCase().endsWith('.'+t.x.ext))return say(`.${t.x.ext} 파일만 넣을 수 있습니다.`);
+  const dim=u=>u[1]===80?`${view(u).getUint32(16)}×${view(u).getUint32(20)}`:'';imgEdits.set(t.id,b);render();
+  say(t.x.ext==='png'&&dim(b)!==dim(plain(t))?`교체했지만 크기가 다릅니다 (원본 ${dim(plain(t))}, 새 파일 ${dim(b)}). 게임에서 어긋날 수 있습니다.`:'이미지를 교체했습니다.')};
+ d.append(el('div',{textContent:t.rho+' / '+t.x.path}),el('label',{className:'btn'},'교체',pick));
+ d.append(' ',el('button',{textContent:'원본 저장',onclick:async()=>{const n=t.x.path.split('/').pop();if(web)return offer(n,new Blob([plain(t)]));const z=new JSZip;z.file(n,plain(t));offer(n+'.zip',await z.generateAsync({type:'blob'}))}}));
+ if(imgEdits.has(t.id))d.append(' ',el('button',{textContent:'되돌리기',onclick:()=>{imgEdits.delete(t.id);render()}}));$('imgs').append(d)}
+async function offer(filename,data){try{const dl=window.claude?.use?await claude.use('downloads'):null;if(dl)await dl.save({filename,data});else{const a=el('a',{href:URL.createObjectURL(data),download:filename});document.body.append(a);a.click();a.remove()}say(filename+' 저장을 요청했습니다.')}catch(e){say(e.code==='declined'?'저장을 취소했습니다.':'저장 실패: '+(e.message||e.code))}}
+function build(){const by=new Map,add=it=>{if(!by.has(it.rho))by.set(it.rho,new Map);const m=by.get(it.rho);if(!m.has(it.x))m.set(it.x,[]);return m.get(it.x)};
+ for(const t of texts)if(edits.has(t.id))add(t).push(t);for(const t of images)if(imgEdits.has(t.id))add(t).push(t);
+ const out=new Map;for(const[name,files]of by){const r=rhos.get(name),ch=new Map;for(const[x,items]of files){if(x.ext!=='bml'){ch.set(x,imgEdits.get(items[0].id));continue}
+   const root=readBml(r.get(x.index,x.key)),s=strings(root);for(const t of items){const v=edits.get(t.id),h=s[t.n];h.i<0?h.node.text=v:h.node.attrs[h.i][1]=v}ch.set(x,writeBml(root))}
+  const res=rebuild(r,ch);openRho(res.data,name.slice(0,-4));out.set(name,res)}return out}
+async function save(full){if(!edits.size&&!imgEdits.size)return say('아직 수정한 항목이 없습니다.');try{say('저장 파일 만드는 중…');const out=build(),z=full?await JSZip.loadAsync(zipFile):new JSZip,p=full?prefix:'Data/';
+ for(const[n,r]of out)z.file(p+n,r.data);z.file(p+'aaa.pk',patchPack(pack,out));
+ await offer(full?'singka_translated.zip':'singka_patch.zip',await z.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:3}}))}catch(e){say('저장 실패: '+e.message)}}
+const csv=s=>'"'+String(s).replace(/"/g,'""')+'"';
+function parseCsv(s){const rows=[];let r=[],v='',q=false;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c!=='"')v+=c;else if(s[i+1]==='"'){v+='"';i++}else q=false}else if(c==='"')q=true;else if(c===','){r.push(v);v=''}else if(c==='\n'){r.push(v.replace(/\r$/,''));rows.push(r);r=[];v=''}else v+=c}if(v||r.length){r.push(v);rows.push(r)}return rows}
+$('exp').onclick=()=>offer('singka_text.csv',new Blob(['\ufeff'+[['id','원문','번역'],...shown.map(t=>[t.id,t.value,edits.get(t.id)??''])].map(r=>r.map(csv).join(',')).join('\r\n')]));
+$('imp').onchange=async e=>{const file=e.target.files[0];if(!file)return;const by=new Map(texts.map(t=>[t.id,t]));let n=0,skip=0;for(const[id,,v]of parseCsv((await file.text()).replace(/^\ufeff/,'')).slice(1)){if(!v)continue;const t=by.get(id);t?(setEdit(t,v),n++):skip++}e.target.value='';render();say(`${n}개 적용, ${skip}개는 일치하는 항목이 없어 건너뛰었습니다.`)};
+$('rep').onclick=()=>{const a=$('from').value;if(!a||tab!=='T')return;let n=0;for(const t of shown){const c=edits.get(t.id)??t.value;if(c.includes(a)){setEdit(t,c.split(a).join($('to').value));n++}}render();say(n+'개 문구를 바꿨습니다.')};
+for(const id of['q','rho','only','all','refs'])$(id).oninput=()=>{page=0;render()};
+$('tabT').onclick=()=>{tab='T';page=0;render()};$('tabI').onclick=()=>{tab='I';page=0;render()};$('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()};
+$('save').onclick=()=>save(false);$('full').onclick=()=>save(true);$('zipIn').onchange=e=>e.target.files[0]&&load(e.target.files[0]);
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&/\.zip$/i.test(f.name))load(f)});
+</script></body></html>
