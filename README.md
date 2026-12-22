@@ -1,0 +1,1 @@
+# badakart_translator
